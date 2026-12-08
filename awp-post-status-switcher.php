@@ -7,7 +7,7 @@
  * Author URI: https://www.linkedin.com/in/akash-wpexpert
  * Text Domain: awp-post-status-switcher
  * Requires at least: 5.8
- * Tested up to: 7.0
+ * Tested up to: 7.1
  * Requires PHP: 7.4
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
