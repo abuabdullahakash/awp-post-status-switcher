@@ -1,0 +1,40 @@
+name: Release Plugin ZIP
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Publish Release ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build WordPress-installable ZIP
+        run: |
+          mkdir -p build/awp-post-status-switcher
+          rsync -a \
+            --exclude='.git*' \
+            --exclude='README.md' \
+            --exclude='CHANGELOG.md' \
+            --exclude='build' \
+            ./ build/awp-post-status-switcher/
+          (cd build && zip -r ../awp-post-status-switcher.zip awp-post-status-switcher)
+
+      - name: Upload ZIP to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" awp-post-status-switcher.zip --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" awp-post-status-switcher.zip \
+              --generate-notes \
+              --title "${GITHUB_REF_NAME} — Production Release"
+          fi

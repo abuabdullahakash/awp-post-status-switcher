@@ -1,0 +1,270 @@
+/* LIST TABLE BUTTON */
+body .wp-list-table .awpposts-open-modal-btn,
+.awpposts-open-modal-btn {
+	background: #ffffff !important;
+	border: 1px solid #d1d5db !important;
+	color: #0f172a !important;
+	padding: 6px 14px !important;
+	border-radius: 8px !important;
+	font-size: 13px !important;
+	font-weight: 500 !important;
+	cursor: pointer !important;
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	gap: 6px !important;
+	white-space: nowrap !important;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+	line-height: normal !important;
+	text-decoration: none !important;
+	height: auto !important;
+	box-sizing: border-box !important;
+	margin: 0 !important;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif !important;
+	min-height: 0 !important;
+	min-width: 0 !important;
+	max-width: none !important;
+	max-height: none !important;
+	vertical-align: middle !important;
+	text-transform: none !important;
+	letter-spacing: normal !important;
+}
+body .wp-list-table .awpposts-open-modal-btn .dashicons,
+.awpposts-open-modal-btn .dashicons {
+	font-size: 16px !important;
+	width: 16px !important;
+	height: 16px !important;
+	color: #3b82f6 !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	line-height: 1 !important;
+}
+body .wp-list-table .awpposts-open-modal-btn:hover,
+.awpposts-open-modal-btn:hover {
+	border-color: #93c5fd !important;
+	background: #ffffff !important;
+	box-shadow: 0 6px 16px -4px rgba(59, 130, 246, 0.3) !important;
+	transform: translateY(-2px) !important;
+	color: #0f172a !important;
+}
+body .wp-list-table .awpposts-open-modal-btn:focus,
+.awpposts-open-modal-btn:focus {
+	outline: none !important;
+	border-color: #3b82f6 !important;
+	box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2) !important;
+}
+
+/* MODAL OVERLAY */
+.awpposts-modal-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100vw;
+	height: 100vh;
+	background: rgba(15, 23, 42, 0.6);
+	backdrop-filter: blur(4px);
+	z-index: 999999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* MODAL CONTAINER */
+.awpposts-modal-container {
+	background: #ffffff;
+	border-radius: 16px;
+	width: 90%;
+	max-width: 480px;
+	box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+	overflow: hidden;
+	animation: awpposts_modal_enter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes awpposts_modal_enter {
+	0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+	100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* MODAL HEADER */
+.awpposts-modal-header {
+	padding: 20px 24px;
+	border-bottom: 1px solid #e2e8f0;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	background: #f8fafc;
+}
+.awpposts-modal-title {
+	margin: 0 !important;
+	font-size: 18px !important;
+	font-weight: 600;
+	color: #0f172a;
+}
+.awpposts-modal-close {
+	background: transparent;
+	border: none;
+	color: #64748b;
+	cursor: pointer;
+	padding: 4px;
+	border-radius: 6px;
+	transition: all 0.2s;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.awpposts-modal-close:hover {
+	background: #e2e8f0;
+	color: #0f172a;
+}
+
+/* MODAL BODY */
+.awpposts-modal-body {
+	padding: 24px;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+.awpposts-modal-loading, .awpposts-modal-empty, .awpposts-modal-error {
+	text-align: center;
+	padding: 40px 20px;
+	color: #64748b;
+}
+.awpposts-modal-loading .spinner {
+	float: none;
+	margin: 0 auto 10px;
+}
+
+/* FEATURE LIST */
+.awpposts-modal-features-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+/* FEATURE ITEM */
+.awpposts-feature-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 16px;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	transition: all 0.2s ease;
+}
+.awpposts-feature-item:hover {
+	border-color: #cbd5e1;
+	box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+.awpposts-feature-info {
+	display: flex;
+	flex-direction: column;
+}
+.awpposts-feature-name {
+	font-size: 15px;
+	font-weight: 500;
+	color: #0f172a;
+}
+
+/* iOS STYLE TOGGLE SWITCH */
+.awpposts-toggle-switch {
+	appearance: none;
+	background: #e2e8f0;
+	border: none;
+	border-radius: 9999px;
+	width: 44px;
+	height: 24px;
+	padding: 2px;
+	cursor: pointer;
+	position: relative;
+	transition: background-color 0.3s ease;
+	display: inline-flex;
+	box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+}
+.awpposts-toggle-switch:focus {
+	outline: none;
+	box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3b82f6;
+}
+.awpposts-toggle-knob {
+	display: block;
+	width: 20px;
+	height: 20px;
+	background: #ffffff;
+	border-radius: 50%;
+	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+	transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+	transform: translateX(0);
+}
+.awpposts-toggle-switch.is-active {
+	background: #22c55e;
+}
+.awpposts-toggle-switch.is-active .awpposts-toggle-knob {
+	transform: translateX(20px);
+}
+.awpposts-toggle-switch.is-updating {
+	opacity: 0.6;
+	pointer-events: none;
+}
+
+/* LIST TABLE STYLES (MOVED FROM INLINE) */
+th.column-awpposts_features,
+td.column-awpposts_features,
+th.column-awpposts_applicant_count,
+td.column-awpposts_applicant_count {
+	text-align: center !important;
+}
+.awpposts-column-wrapper {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+}
+.awpposts-icons {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+}
+.awpposts-icon-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	color: #fff;
+	box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+	cursor: help;
+}
+.awpposts-icon-badge .dashicons {
+	font-size: 12px;
+	width: 12px;
+	height: 12px;
+}
+.awpposts-plus-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	background: #f0f0f1;
+	color: #3c434a;
+	font-size: 10px;
+	font-weight: 600;
+	box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1);
+	cursor: help;
+}
+
+.awpposts-badge-auto_state_transition,
+.awpposts-badge-event_expiration_logic {
+	cursor: pointer;
+}
+.awpposts-badge-auto_state_transition:hover,
+.awpposts-badge-event_expiration_logic:hover {
+	opacity: 0.8;
+}
