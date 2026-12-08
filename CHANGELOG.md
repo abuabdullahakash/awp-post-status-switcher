@@ -2,6 +2,18 @@
 
 All notable changes to **AWP Post Status Switcher** are documented in this file.
 
+## [1.0.8] - 2026-12-08
+### Added
+- **Universal Hosting & Full-Page Cache Compatibility (`Awpposts_Cache_Compat`):** Plug-and-play Radius Search and Live Distance support across Hostinger (LiteSpeed Cache), GoDaddy (Varnish), SiteGround, WP Rocket, Bluehost, and Cloudflare without manual cookie-exclusion configuration.
+- **Elementor Pro Loop Grid / Posts Radius Support:** Selecting `Enable Radius Search` in Elementor Pro Loop Grid, Posts, or Portfolio query controls now applies indexed bounding-box Haversine sorting and background grid sync.
+
+### Fixed
+- Converted `Location: Live Distance` Dynamic Tag to output cache-safe listing coordinates (`data-lat`/`data-lng`) and hydrate exact Haversine distance client-side in `frontend.js` with `0` extra server load.
+- Prevented full-page caches from leaking or freezing visitor location cookies inside Radius Widget and `[awpposts_radius_filter]` shortcode HTML by hydrating controls cleanly on load and syncing mismatched grids silently via clean-URL background fetch.
+
+### Security
+- Added strict GET/POST/COOKIE geo context precedence validation (`-90..90` / `-180..180`, clamped radius `0.1..5000`), zero-PII FNV-1a grid signatures, and automatic `DONOTCACHEPAGE` / LiteSpeed / `nocache_headers()` + `X-Robots-Tag: noindex, nofollow` headers scoped exclusively to valid geo query requests.
+
 ## [1.0.7] - 2026-12-08
 ### Security
 - Hardened REST, AJAX, frontend shortcode, and bulk action endpoints with strict capability checks, feature whitelisting, and `post_id + feature_key`-bound nonces.

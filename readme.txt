@@ -4,7 +4,7 @@ Tags: post status, elementor, jetengine, custom status, dynamic tags
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,12 @@ Provider policies and terms:
 Site owners should disclose any enabled location provider in their own privacy policy.
 
 == Changelog ==
+
+= 1.0.8 =
+* Added zero-config 3-layer full-page cache and universal hosting compatibility (Hostinger LiteSpeed, GoDaddy Varnish, SiteGround, WP Rocket, Bluehost, Cloudflare) for Geo-Location / Radius Search and Live Distance.
+* Moved Location: Live Distance calculation to client-side Haversine hydration with cache-safe listing coordinate attributes so cached pages always show each visitor's exact distance.
+* Added automatic background listing-grid synchronization with opaque FNV-1a geo signatures, DONOTCACHEPAGE / LiteSpeed nocache / HTTP no-cache headers, and X-Robots-Tag: noindex on geo query requests.
+* Eliminated server-side visitor cookie baking in Geo Widget and Radius Filter shortcode HTML, plus added Elementor Pro Loop Grid / Posts radius sorting support.
 
 = 1.0.7 =
 * Hardened REST, AJAX, shortcode, and bulk action endpoints with strict capability, nonce, and feature whitelist validation.

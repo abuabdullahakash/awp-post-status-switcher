@@ -56,30 +56,17 @@ class Awpposts_Live_Distance_Tag extends \Elementor\Core\DynamicTags\Tag {
 	}
 
 	public function render() {
+		wp_enqueue_script( 'awpposts-frontend-script' );
+
 		$post_id = get_the_ID();
 		if ( ! $post_id ) {
 			return;
 		}
 
 		$settings = $this->get_settings_for_display();
-		$unit = isset( $settings['scale_unit'] ) ? $settings['scale_unit'] : 'km';
+		$unit     = isset( $settings['scale_unit'] ) && 'miles' === $settings['scale_unit'] ? 'miles' : 'km';
 		$fallback = isset( $settings['no_location_text'] ) ? $settings['no_location_text'] : '';
-		$suffix = isset( $settings['append_suffix'] ) && !empty($settings['append_suffix']) ? ' ' . trim( $settings['append_suffix'] ) : '';
-
-		// User Coordinates (allow 0.0 equator/prime meridian coordinates)
-		if (
-			! isset( $_COOKIE['awpposts_user_lat'], $_COOKIE['awpposts_user_lng'] )
-			|| '' === $_COOKIE['awpposts_user_lat']
-			|| '' === $_COOKIE['awpposts_user_lng']
-			|| ! is_numeric( wp_unslash( $_COOKIE['awpposts_user_lat'] ) )
-			|| ! is_numeric( wp_unslash( $_COOKIE['awpposts_user_lng'] ) )
-		) {
-			echo esc_html( $fallback );
-			return;
-		}
-
-		$user_lat = floatval( sanitize_text_field( wp_unslash( $_COOKIE['awpposts_user_lat'] ) ) );
-		$user_lng = floatval( sanitize_text_field( wp_unslash( $_COOKIE['awpposts_user_lng'] ) ) );
+		$suffix   = isset( $settings['append_suffix'] ) && ! empty( $settings['append_suffix'] ) ? ' ' . trim( $settings['append_suffix'] ) : '';
 
 		// Batch-warm coordinates across current loop posts to avoid N+1 SQL queries
 		static $geo_rows_cache = array();
@@ -125,25 +112,37 @@ class Awpposts_Live_Distance_Tag extends \Elementor\Core\DynamicTags\Tag {
 		$prop_lat = floatval( $row->latitude );
 		$prop_lng = floatval( $row->longitude );
 
-		// Distance calculation using Haversine formula
-		$earth_radius = ( 'miles' === $unit ) ? 3959 : 6371;
+		$initial_text = $fallback;
+		$geo_context  = class_exists( 'Awpposts_Cache_Compat' ) ? Awpposts_Cache_Compat::get_active_geo_context( false ) : false;
 
-		$d_lat = deg2rad( $prop_lat - $user_lat );
-		$d_lon = deg2rad( $prop_lng - $user_lng );
-		
-		$a = sin( $d_lat / 2 ) * sin( $d_lat / 2 ) +
-			 cos( deg2rad( $user_lat ) ) * cos( deg2rad( $prop_lat ) ) *
-			 sin( $d_lon / 2 ) * sin( $d_lon / 2 );
-		$a = min( 1.0, max( 0.0, $a ) );
+		if ( is_array( $geo_context ) && isset( $geo_context['source'] ) && 'get' === $geo_context['source'] ) {
+			$user_lat     = $geo_context['lat'];
+			$user_lng     = $geo_context['lng'];
+			$earth_radius = ( 'miles' === $unit ) ? 3959 : 6371;
 
-		// Calculate the distance
-		$distance = $earth_radius * ( 2 * asin( sqrt( $a ) ) );
+			$d_lat = deg2rad( $prop_lat - $user_lat );
+			$d_lon = deg2rad( $prop_lng - $user_lng );
 
-		$formatted = round( $distance, 1 );
+			$a = sin( $d_lat / 2 ) * sin( $d_lat / 2 ) +
+				 cos( deg2rad( $user_lat ) ) * cos( deg2rad( $prop_lat ) ) *
+				 sin( $d_lon / 2 ) * sin( $d_lon / 2 );
+			$a = min( 1.0, max( 0.0, $a ) );
 
-		$unit_label = ( 'miles' === $unit ) ? 'mi' : 'km';
-		
-		echo esc_html( $formatted . ' ' . $unit_label . $suffix );
+			$distance     = $earth_radius * ( 2 * asin( sqrt( $a ) ) );
+			$formatted    = round( $distance, 1 );
+			$unit_label   = ( 'miles' === $unit ) ? 'mi' : 'km';
+			$initial_text = $formatted . ' ' . $unit_label . $suffix;
+		}
+
+		printf(
+			'<span class="awpposts-live-distance" data-lat="%s" data-lng="%s" data-unit="%s" data-suffix="%s" data-fallback="%s">%s</span>',
+			esc_attr( sprintf( '%.6F', $prop_lat ) ),
+			esc_attr( sprintf( '%.6F', $prop_lng ) ),
+			esc_attr( $unit ),
+			esc_attr( $suffix ),
+			esc_attr( $fallback ),
+			esc_html( $initial_text )
+		);
 	}
 }
 

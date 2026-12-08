@@ -97,9 +97,43 @@ class Awpposts_Elementor_Integration {
 	private $current_ordered_ids = array();
 
 	public function before_elementor_widget_render( $widget ) {
-		if ( in_array( $widget->get_name(), array( 'loop-grid', 'posts', 'portfolio' ), true ) ) {
-			$settings = $widget->get_settings_for_display();
-			if ( ! empty( $settings['awpposts_status_filter'] ) ) {
+		$widget_name = $widget->get_name();
+		if ( ! in_array( $widget_name, array( 'loop-grid', 'posts', 'portfolio', 'jet-listing-grid' ), true ) ) {
+			return;
+		}
+
+		$settings  = $widget->get_settings_for_display();
+		$is_radius = $this->is_radius_for_this_grid( $settings );
+
+		if ( $is_radius ) {
+			wp_enqueue_style( 'awpposts-frontend-style' );
+			wp_enqueue_script( 'awpposts-frontend-script' );
+
+			$my_css_id = isset( $settings['_element_id'] ) ? sanitize_html_class( $settings['_element_id'] ) : '';
+			$geo_ctx   = class_exists( 'Awpposts_Cache_Compat' ) ? Awpposts_Cache_Compat::get_active_geo_context( true ) : false;
+			$geo_sig   = '';
+
+			if ( is_array( $geo_ctx ) ) {
+				$matches_grid = empty( $geo_ctx['target_grid'] ) || ( '' !== $my_css_id && $geo_ctx['target_grid'] === $my_css_id );
+				if ( $matches_grid ) {
+					$geo_sig = Awpposts_Cache_Compat::compute_geo_signature(
+						$geo_ctx['lat'],
+						$geo_ctx['lng'],
+						$geo_ctx['radius'],
+						$geo_ctx['unit']
+					);
+				}
+			}
+
+			$widget->add_render_attribute( '_wrapper', 'data-awpposts-radius-grid', '1' );
+			$widget->add_render_attribute( '_wrapper', 'data-awpposts-geo-sig', $geo_sig );
+			if ( '' !== $my_css_id ) {
+				$widget->add_render_attribute( '_wrapper', 'data-awpposts-grid-id', $my_css_id );
+			}
+		}
+
+		if ( in_array( $widget_name, array( 'loop-grid', 'posts', 'portfolio' ), true ) ) {
+			if ( ! empty( $settings['awpposts_status_filter'] ) || $is_radius ) {
 				$this->current_elementor_statuses = ! empty( $settings['awpposts_status_filter'] ) ? $settings['awpposts_status_filter'] : array();
 				$this->current_elementor_settings = $settings;
 				add_action( 'pre_get_posts', array( $this, 'apply_elementor_pro_pre_get_posts' ), 99 );
@@ -120,7 +154,7 @@ class Awpposts_Elementor_Integration {
 		}
 
 		if ( in_array( $widget_name, array( 'loop-grid', 'posts', 'portfolio' ), true ) ) {
-			if ( ! empty( $this->current_elementor_statuses ) ) {
+			if ( ! empty( $this->current_elementor_settings ) ) {
 				remove_action( 'pre_get_posts', array( $this, 'apply_elementor_pro_pre_get_posts' ), 99 );
 				$this->current_elementor_statuses = array();
 				$this->current_elementor_settings = array();
@@ -157,7 +191,8 @@ class Awpposts_Elementor_Integration {
 	}
 
 	public function apply_elementor_pro_pre_get_posts( $query ) {
-		if ( empty( $this->current_elementor_statuses ) ) {
+		$is_radius = $this->is_radius_for_this_grid( $this->current_elementor_settings );
+		if ( empty( $this->current_elementor_statuses ) && ! $is_radius ) {
 			return;
 		}
 
@@ -167,6 +202,7 @@ class Awpposts_Elementor_Integration {
 		$query_args = array(
 			'tax_query'    => $query->get( 'tax_query' ),
 			'meta_query'   => $query->get( 'meta_query' ),
+			'post__in'     => $query->get( 'post__in' ),
 			'post__not_in' => $query->get( 'post__not_in' ),
 			'date_query'   => $query->get( 'date_query' ),
 			'orderby'      => $query->get( 'orderby' ),
@@ -174,11 +210,16 @@ class Awpposts_Elementor_Integration {
 			'author'       => $query->get( 'author' ),
 		);
 
-		$query_args = $this->apply_status_tax_query( $query_args, $this->current_elementor_statuses, $this->current_elementor_settings );
+		$query_args = $this->apply_distance_sorting( $query_args, $this->current_elementor_settings );
+
+		if ( ! empty( $this->current_elementor_statuses ) ) {
+			$query_args = $this->apply_status_tax_query( $query_args, $this->current_elementor_statuses, $this->current_elementor_settings );
+		}
 
 		$keys_to_sync = array(
 			'tax_query',
 			'meta_query',
+			'post__in',
 			'post__not_in',
 			'date_query',
 			'orderby',
@@ -190,6 +231,9 @@ class Awpposts_Elementor_Integration {
 		);
 
 		foreach ( $keys_to_sync as $key ) {
+			if ( 'post__in' === $key && empty( $query_args['post__in'] ) ) {
+				continue;
+			}
 			if ( isset( $query_args[ $key ] ) && '' !== $query_args[ $key ] ) {
 				$query->set( $key, $query_args[ $key ] );
 			}
@@ -474,6 +518,15 @@ class Awpposts_Elementor_Integration {
 	}
 
 	private function is_radius_for_this_grid( $settings ) {
+		if ( ! empty( $settings['awpposts_status_filter'] ) ) {
+			$selected_filters = is_array( $settings['awpposts_status_filter'] )
+				? $settings['awpposts_status_filter']
+				: explode( ',', (string) $settings['awpposts_status_filter'] );
+			if ( in_array( 'radius_search', $selected_filters, true ) ) {
+				return true;
+			}
+		}
+
 		$listing_id = isset( $settings['listing_id'] ) ? $settings['listing_id'] : '';
 		if ( empty( $listing_id ) ) {
 			$listing_id = isset( $settings['lisitng_id'] ) ? $settings['lisitng_id'] : '';
@@ -484,7 +537,9 @@ class Awpposts_Elementor_Integration {
 		}
 
 		$feature_listings = awpposts_get_option( 'awpposts_feature_listings', array() );
-		return isset( $feature_listings['radius_search'] ) && in_array( (string)$listing_id, $feature_listings['radius_search'] );
+		return isset( $feature_listings['radius_search'] )
+			&& is_array( $feature_listings['radius_search'] )
+			&& in_array( (string) $listing_id, array_map( 'strval', $feature_listings['radius_search'] ), true );
 	}
 
 	private function apply_distance_sorting( $query_args, $settings ) {
@@ -492,14 +547,16 @@ class Awpposts_Elementor_Integration {
 			return $query_args;
 		}
 
-		$target_grid_cookie = isset( $_COOKIE['awpposts_target_grid'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['awpposts_target_grid'] ) ) : '';
-		$target_grid_req = isset( $_REQUEST['awpposts_target_grid'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['awpposts_target_grid'] ) ) : '';
-		$my_css_id = isset( $settings['_element_id'] ) ? $settings['_element_id'] : '';
-		
-		$is_targeted_by_widget = (!empty($target_grid_req) && $target_grid_req === $my_css_id) || (!empty($target_grid_cookie) && $target_grid_cookie === $my_css_id);
+		$geo_ctx = class_exists( 'Awpposts_Cache_Compat' ) ? Awpposts_Cache_Compat::get_active_geo_context( true ) : false;
+		if ( ! is_array( $geo_ctx ) ) {
+			return $query_args;
+		}
 
-		if ( $is_targeted_by_widget || (empty($target_grid_req) && empty($target_grid_cookie)) ) {
-			$ordered_ids = $this->get_distance_ordered_post_ids();
+		$target_grid_val = isset( $geo_ctx['target_grid'] ) ? $geo_ctx['target_grid'] : '';
+		$my_css_id       = isset( $settings['_element_id'] ) ? sanitize_html_class( $settings['_element_id'] ) : '';
+
+		if ( '' === $target_grid_val || ( '' !== $my_css_id && $target_grid_val === $my_css_id ) ) {
+			$ordered_ids = $this->get_distance_ordered_post_ids( $geo_ctx );
 			if ( false !== $ordered_ids ) {
 				if ( ! empty( $ordered_ids ) ) {
 					if ( ! empty( $query_args['post__in'] ) && is_array( $query_args['post__in'] ) ) {
@@ -521,44 +578,19 @@ class Awpposts_Elementor_Integration {
 		return $query_args;
 	}
 
-	private function get_distance_ordered_post_ids() {
-		// Read user location from query params or cookie (allow 0.0 equator/prime meridian coordinates)
-		$has_req = isset( $_REQUEST['awpposts_lat'], $_REQUEST['awpposts_lng'] )
-			&& '' !== $_REQUEST['awpposts_lat']
-			&& '' !== $_REQUEST['awpposts_lng']
-			&& is_numeric( wp_unslash( $_REQUEST['awpposts_lat'] ) )
-			&& is_numeric( wp_unslash( $_REQUEST['awpposts_lng'] ) );
+	private function get_distance_ordered_post_ids( $geo_ctx = null ) {
+		if ( ! is_array( $geo_ctx ) ) {
+			$geo_ctx = class_exists( 'Awpposts_Cache_Compat' ) ? Awpposts_Cache_Compat::get_active_geo_context( true ) : false;
+		}
 
-		$has_cookie = isset( $_COOKIE['awpposts_user_lat'], $_COOKIE['awpposts_user_lng'] )
-			&& '' !== $_COOKIE['awpposts_user_lat']
-			&& '' !== $_COOKIE['awpposts_user_lng']
-			&& is_numeric( wp_unslash( $_COOKIE['awpposts_user_lat'] ) )
-			&& is_numeric( wp_unslash( $_COOKIE['awpposts_user_lng'] ) );
-
-		if ( ! $has_req && ! $has_cookie ) {
+		if ( ! is_array( $geo_ctx ) ) {
 			return false; // Not filtering because location is not provided
 		}
 
-		$user_lat = $has_req ? floatval( wp_unslash( $_REQUEST['awpposts_lat'] ) ) : floatval( wp_unslash( $_COOKIE['awpposts_user_lat'] ) );
-		$user_lng = $has_req ? floatval( wp_unslash( $_REQUEST['awpposts_lng'] ) ) : floatval( wp_unslash( $_COOKIE['awpposts_user_lng'] ) );
-
-		if ( $user_lat < -90.0 || $user_lat > 90.0 || $user_lng < -180.0 || $user_lng > 180.0 ) {
-			return false;
-		}
-
-		// Read user-defined radius and unit (clamped to safe bounds)
-		$req_radius = isset( $_REQUEST['awpposts_radius'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['awpposts_radius'] ) ) : '';
-		$cookie_radius = isset( $_COOKIE['awpposts_user_radius'] ) ? floatval( wp_unslash( $_COOKIE['awpposts_user_radius'] ) ) : 0;
-		$extra_settings = awpposts_get_option( 'awpposts_feature_extra_settings', array() );
-		$default_radius = isset( $extra_settings['radius_search']['default_radius'] ) ? floatval( $extra_settings['radius_search']['default_radius'] ) : 5;
-		
-		$user_radius = ( '' !== $req_radius && is_numeric( $req_radius ) ) ? floatval( $req_radius ) : ( $cookie_radius > 0 ? $cookie_radius : $default_radius );
-		$user_radius = max( 0.1, min( 5000.0, $user_radius ) );
-
-		$req_unit = isset( $_REQUEST['awpposts_unit'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['awpposts_unit'] ) ) : '';
-		$cookie_unit = isset( $_COOKIE['awpposts_user_unit'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['awpposts_user_unit'] ) ) : 'km';
-		$raw_unit = '' !== $req_unit ? $req_unit : $cookie_unit;
-		$user_unit = ( 'miles' === $raw_unit ) ? 'miles' : 'km';
+		$user_lat    = $geo_ctx['lat'];
+		$user_lng    = $geo_ctx['lng'];
+		$user_radius = $geo_ctx['radius'];
+		$user_unit   = $geo_ctx['unit'];
 
 		$cache_lat = round( $user_lat, 3 );
 		$cache_lng = round( $user_lng, 3 );
@@ -865,6 +897,9 @@ class Awpposts_Elementor_Integration {
 					$query_args['post_type'] = get_post_type( $current_id );
 				}
 
+			} elseif ( 'radius_search' === $status ) {
+				// Handled via apply_distance_sorting(); do not inject an awpposts_status taxonomy filter.
+				continue;
 			} else {
 				// Every other feature must exactly match the awpposts_status taxonomy slug
 				$new_tax_queries[] = array(

@@ -34,29 +34,25 @@ class Awpposts_Frontend_Shortcodes {
 		wp_enqueue_style( 'awpposts-frontend-style' );
 		wp_enqueue_script( 'awpposts-frontend-script' );
 
-		$has_location = isset( $_COOKIE['awpposts_user_lat'] ) && isset( $_COOKIE['awpposts_user_lng'] );
-		$class = $has_location ? 'awpposts-location-btn has-location' : 'awpposts-location-btn';
-		$label = $has_location ? $atts['label_active'] : $atts['label_default'];
-		
-		$cookie_radius = isset( $_COOKIE['awpposts_user_radius'] ) ? floatval( wp_unslash( $_COOKIE['awpposts_user_radius'] ) ) : 5;
+		$class         = 'awpposts-location-btn';
+		$label         = $atts['label_default'];
+		$cookie_radius = 5;
 
 		ob_start();
 		?>
-		<div class="awpposts-location-filter-wrapper">
+		<div class="awpposts-location-filter-wrapper" data-default-radius="<?php echo esc_attr( $cookie_radius ); ?>">
 			<button type="button" class="<?php echo esc_attr( $class ); ?>" onclick="awpPssToggleLocation(this)" data-default-label="<?php echo esc_attr( $atts['label_default'] ); ?>" data-active-label="<?php echo esc_attr( $atts['label_active'] ); ?>">
 				<span class="dashicons dashicons-location-alt" style="margin-right: 6px; margin-top:2px;"></span>
 				<span class="awpposts-loc-btn-text"><?php echo esc_html( $label ); ?></span>
 			</button>
 
-			<?php if ( $has_location ) : ?>
-			<div class="awpposts-radius-slider-wrap">
+			<div class="awpposts-radius-slider-wrap awpposts-shortcode-radius-wrap" style="display: none;">
 				<label>
-					<span>Search Radius</span>
+					<span><?php echo esc_html__( 'Search Radius', 'awp-post-status-switcher' ); ?></span>
 					<span id="awpposts-radius-display"><?php echo esc_html( $cookie_radius ); ?> km</span>
 				</label>
 				<input type="range" id="awpposts-radius-slider" min="<?php echo esc_attr( $atts['min_radius'] ); ?>" max="<?php echo esc_attr( $atts['max_radius'] ); ?>" value="<?php echo esc_attr( $cookie_radius ); ?>" />
 			</div>
-			<?php endif; ?>
 		</div>
 		<?php
 		return ob_get_clean();

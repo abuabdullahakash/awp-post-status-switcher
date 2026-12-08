@@ -2,7 +2,7 @@
 
 Enterprise-grade WordPress status workflow engine for dynamic status badges, Elementor Dynamic Tags, JetEngine & Elementor Pro multi-filters, time-decay trending sorting, automated expirations, and Haversine geo-radius search.
 
-[![Download Latest Plugin ZIP](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Plugin_ZIP-v1.0.7_(1--Click_Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awp-post-status-switcher/releases/latest/download/awp-post-status-switcher.zip)
+[![Download Latest Plugin ZIP](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Plugin_ZIP-v1.0.8_(1--Click_Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awp-post-status-switcher/releases/latest/download/awp-post-status-switcher.zip)
 
 [![CI](https://github.com/abuabdullahakash/awp-post-status-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/abuabdullahakash/awp-post-status-switcher/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/abuabdullahakash/awp-post-status-switcher?color=10b981)](https://github.com/abuabdullahakash/awp-post-status-switcher/releases/latest)
@@ -93,7 +93,7 @@ All tags appear under the **Status Switcher** group in Elementor Dynamic Tags:
 1. Enable **Geo-Location / Radius Search**, assign your listing Post Types, and set your latitude/longitude meta keys (supports separate `latitude`/`longitude` meta, JetEngine Map Field arrays, or `"lat,lng"` strings).
 2. Click **Start Sync Process** under **Database Sync & Migration** to index existing listings into `awpposts_geo_locations`.
 3. Drop the **Geo-Location / Radius Search** Elementor widget onto your archive/directory page and choose **OpenStreetMap Nominatim**, **Google Maps**, or **Mapbox** (with optional AJAX Listing Refresh and Target Grid ID scoping).
-4. **Full-Page Cache Note:** If using WP Rocket, LiteSpeed Cache, or Cloudflare HTML caching alongside Radius Search or Live Distance, exclude the cookies `awpposts_user_lat`, `awpposts_user_lng`, and `awpposts_user_radius` from page caching.
+4. **Zero-Config Hosting & Full-Page Cache Compatibility:** Works out of the box on Hostinger (LiteSpeed), GoDaddy (Varnish), SiteGround, Bluehost, and WP Rocket without manual cookie exclusions. Live Distance tags compute Haversine distances client-side on cached HTML, and Radius Search grids silently sync in the background with clean URLs plus automatic `DONOTCACHEPAGE`, LiteSpeed `nocache`, `nocache_headers()`, and `X-Robots-Tag: noindex` headers. *(Note: On aggressive custom Cloudflare setups with "Cache Everything + Ignore Query Strings", enable **AJAX Listing Refresh** on JetEngine grids so updates bypass edge query-string stripping via `POST admin-ajax.php`.)*
 
 ---
 

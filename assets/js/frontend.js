@@ -2,6 +2,8 @@
   var checkedExpirationIds = {};
   var timerIntervalId = null;
   var hydrateDebounceId = null;
+  var geoFetchSeq = 0;
+  var activeGeoAbortController = null;
 
   function setAwpCookie(name, value, expires) {
     var secureAttr = window.location.protocol === 'https:' ? ';Secure' : '';
@@ -12,6 +14,470 @@
     var secureAttr = window.location.protocol === 'https:' ? ';Secure' : '';
     document.cookie = name + '=; Max-Age=-99999999; path=/; SameSite=Lax' + secureAttr;
   }
+
+  function getAwpCookie(name) {
+    if (!document.cookie) return '';
+    var prefix = name + '=';
+    var parts = document.cookie.split(';');
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (part.indexOf(prefix) === 0) {
+        return part.substring(prefix.length);
+      }
+    }
+    return '';
+  }
+
+  function roundHalfAwayFixed(num, decimals) {
+    var n = parseFloat(num);
+    if (!isFinite(n)) return (0).toFixed(decimals);
+    var factor = Math.pow(10, decimals);
+    var sign = n < 0 ? -1 : 1;
+    var rounded = (sign * Math.round(Math.abs(n) * factor + 1e-11)) / factor;
+    if (Math.abs(rounded) < 0.5 / factor) rounded = 0;
+    return rounded.toFixed(decimals);
+  }
+
+  function fnv1a32(str) {
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = typeof Math.imul === 'function'
+        ? Math.imul(hash, 0x01000193)
+        : ((hash * 0x01000193) | 0);
+    }
+    return ('00000000' + (hash >>> 0).toString(16)).slice(-8);
+  }
+
+  function getDefaultRadius() {
+    var el = document.querySelector('[data-default-radius]');
+    if (el) {
+      var parsed = parseFloat(el.getAttribute('data-default-radius'));
+      if (isFinite(parsed) && parsed > 0) return parsed;
+    }
+    if (typeof awpposts_geo_config !== 'undefined' && awpposts_geo_config.defaultRadius) {
+      var cfgRad = parseFloat(awpposts_geo_config.defaultRadius);
+      if (isFinite(cfgRad) && cfgRad > 0) return cfgRad;
+    }
+    return 5;
+  }
+
+  function getUserGeoState() {
+    var latStr = getAwpCookie('awpposts_user_lat');
+    var lngStr = getAwpCookie('awpposts_user_lng');
+    if (latStr === '' || lngStr === '') return null;
+
+    var lat = parseFloat(latStr);
+    var lng = parseFloat(lngStr);
+    if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return null;
+    }
+
+    var radStr = getAwpCookie('awpposts_user_radius');
+    var radius = (radStr !== '' && isFinite(parseFloat(radStr)) && parseFloat(radStr) > 0)
+      ? parseFloat(radStr)
+      : getDefaultRadius();
+    radius = Math.max(0.1, Math.min(5000, radius));
+
+    var rawUnit = getAwpCookie('awpposts_user_unit');
+    var unit = rawUnit === 'miles' ? 'miles' : 'km';
+
+    var rawAddr = getAwpCookie('awpposts_user_address');
+    var address = '';
+    if (rawAddr !== '') {
+      try {
+        address = decodeURIComponent(rawAddr);
+      } catch (e) {
+        address = rawAddr;
+      }
+    }
+
+    var rawTarget = getAwpCookie('awpposts_target_grid');
+    var targetGrid = '';
+    if (rawTarget !== '') {
+      try {
+        targetGrid = decodeURIComponent(rawTarget).replace(/[^A-Za-z0-9_-]/g, '');
+      } catch (e) {
+        targetGrid = rawTarget.replace(/[^A-Za-z0-9_-]/g, '');
+      }
+    }
+
+    return {
+      lat: lat,
+      lng: lng,
+      radius: radius,
+      unit: unit,
+      address: address,
+      targetGrid: targetGrid
+    };
+  }
+
+  function computeClientGeoSig(geo) {
+    if (!geo) return '';
+    var canonical = roundHalfAwayFixed(geo.lat, 3) + '|' +
+      roundHalfAwayFixed(geo.lng, 3) + '|' +
+      roundHalfAwayFixed(geo.radius, 1) + '|' +
+      (geo.unit === 'miles' ? 'miles' : 'km');
+    return fnv1a32(canonical);
+  }
+
+  function updateLiveDistances(context) {
+    var ctx = context || document;
+    var nodes = ctx.querySelectorAll('.awpposts-live-distance');
+    if (!nodes.length) return;
+
+    var geo = getUserGeoState();
+
+    nodes.forEach(function(el) {
+      var fallback = el.getAttribute('data-fallback') || '';
+      if (!geo) {
+        el.textContent = fallback;
+        return;
+      }
+
+      var propLat = parseFloat(el.getAttribute('data-lat'));
+      var propLng = parseFloat(el.getAttribute('data-lng'));
+      if (!isFinite(propLat) || !isFinite(propLng)) {
+        el.textContent = fallback;
+        return;
+      }
+
+      var unit = el.getAttribute('data-unit') === 'miles' ? 'miles' : 'km';
+      var suffix = el.getAttribute('data-suffix') || '';
+      var earthRadius = unit === 'miles' ? 3959 : 6371;
+
+      var dLat = (propLat - geo.lat) * Math.PI / 180;
+      var dLon = (propLng - geo.lng) * Math.PI / 180;
+      var lat1 = geo.lat * Math.PI / 180;
+      var lat2 = propLat * Math.PI / 180;
+
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1) * Math.cos(lat2) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      a = Math.min(1.0, Math.max(0.0, a));
+
+      var distance = earthRadius * (2 * Math.asin(Math.sqrt(a)));
+      var formatted = parseFloat(roundHalfAwayFixed(distance, 1)).toString();
+      var unitLabel = unit === 'miles' ? 'mi' : 'km';
+
+      el.textContent = formatted + ' ' + unitLabel + suffix;
+    });
+  }
+
+  function hydrateLocationControls(context) {
+    var ctx = context || document;
+    var geo = getUserGeoState();
+
+    var widgets = ctx.querySelectorAll('.awpposts-widget-outer-container');
+    widgets.forEach(function(container) {
+      var defRadius = parseFloat(container.getAttribute('data-default-radius')) || 5;
+      var activeRadius = geo ? geo.radius : defRadius;
+
+      var blockBtns = container.querySelectorAll('.awpposts-location-widget-btn');
+      blockBtns.forEach(function(btn) {
+        var textEl = btn.querySelector('.awpposts-loc-btn-text');
+        if (geo) {
+          btn.classList.add('has-location');
+          if (textEl && btn.getAttribute('data-active-label')) {
+            textEl.textContent = btn.getAttribute('data-active-label');
+          }
+        } else {
+          btn.classList.remove('has-location');
+          if (textEl && btn.getAttribute('data-default-label')) {
+            textEl.textContent = btn.getAttribute('data-default-label');
+          }
+        }
+      });
+
+      var inlineBtns = container.querySelectorAll('.awpposts-inline-loc-btn');
+      inlineBtns.forEach(function(btn) {
+        if (geo) {
+          btn.classList.add('has-location');
+        } else {
+          btn.classList.remove('has-location');
+        }
+      });
+
+      var addrInputs = container.querySelectorAll('.awpposts-addr-input');
+      addrInputs.forEach(function(input) {
+        if (document.activeElement !== input) {
+          input.value = (geo && geo.address) ? geo.address : '';
+        }
+      });
+
+      var clearBtns = container.querySelectorAll('.awpposts-clear-input-btn');
+      clearBtns.forEach(function(clearBtn) {
+        clearBtn.style.display = (geo && geo.address) ? '' : 'none';
+      });
+
+      var sliders = container.querySelectorAll('.awpposts-radius-slider');
+      sliders.forEach(function(slider) {
+        var minVal = parseFloat(slider.getAttribute('min'));
+        var maxVal = parseFloat(slider.getAttribute('max'));
+        var val = activeRadius;
+        if (isFinite(minVal)) val = Math.max(minVal, val);
+        if (isFinite(maxVal)) val = Math.min(maxVal, val);
+        slider.value = val;
+
+        var unit = slider.getAttribute('data-unit') || 'km';
+        var wrap = slider.closest('.awpposts-radius-slider-wrap');
+        if (wrap) {
+          var disp = wrap.querySelector('[id^="awpposts-radius-display-"]');
+          var dispPop = wrap.querySelector('[id^="awpposts-radius-display-pop-"]');
+          var tooltip = wrap.querySelector('.awpposts-slider-tooltip');
+          var numInput = wrap.querySelector('.awpposts-radius-number');
+          if (disp) disp.textContent = val + ' ' + unit;
+          if (dispPop) dispPop.textContent = val + ' ' + unit;
+          if (tooltip) tooltip.textContent = val;
+          if (numInput) numInput.value = val;
+        }
+      });
+
+      var standaloneNumbers = container.querySelectorAll('.awpposts-radius-number');
+      standaloneNumbers.forEach(function(numInput) {
+        var minVal = parseFloat(numInput.getAttribute('min'));
+        var maxVal = parseFloat(numInput.getAttribute('max'));
+        var val = activeRadius;
+        if (isFinite(minVal)) val = Math.max(minVal, val);
+        if (isFinite(maxVal)) val = Math.min(maxVal, val);
+        numInput.value = val;
+      });
+    });
+
+    var shortcodeWrappers = ctx.querySelectorAll('.awpposts-location-filter-wrapper');
+    shortcodeWrappers.forEach(function(wrapper) {
+      var defRadius = parseFloat(wrapper.getAttribute('data-default-radius')) || 5;
+      var activeRadius = geo ? geo.radius : defRadius;
+      var btn = wrapper.querySelector('.awpposts-location-btn');
+      var sliderWrap = wrapper.querySelector('.awpposts-shortcode-radius-wrap');
+      var slider = wrapper.querySelector('#awpposts-radius-slider');
+      var disp = wrapper.querySelector('#awpposts-radius-display');
+
+      if (btn) {
+        var txt = btn.querySelector('.awpposts-loc-btn-text');
+        if (geo) {
+          btn.classList.add('has-location');
+          if (txt && btn.getAttribute('data-active-label')) {
+            txt.textContent = btn.getAttribute('data-active-label');
+          }
+        } else {
+          btn.classList.remove('has-location');
+          if (txt && btn.getAttribute('data-default-label')) {
+            txt.textContent = btn.getAttribute('data-default-label');
+          }
+        }
+      }
+
+      if (sliderWrap) {
+        sliderWrap.style.display = geo ? '' : 'none';
+      }
+
+      if (slider) {
+        var minVal = parseFloat(slider.getAttribute('min'));
+        var maxVal = parseFloat(slider.getAttribute('max'));
+        var val = activeRadius;
+        if (isFinite(minVal)) val = Math.max(minVal, val);
+        if (isFinite(maxVal)) val = Math.min(maxVal, val);
+        slider.value = val;
+        if (disp) disp.textContent = val + ' km';
+      }
+    });
+  }
+
+  function buildGeoUrl(geo) {
+    var url = new URL(window.location.href);
+    url.searchParams.delete('awpposts_lat');
+    url.searchParams.delete('awpposts_lng');
+    url.searchParams.delete('awpposts_radius');
+    url.searchParams.delete('awpposts_unit');
+    url.searchParams.delete('awpposts_target_grid');
+
+    if (geo) {
+      url.searchParams.set('awpposts_lat', roundHalfAwayFixed(geo.lat, 3));
+      url.searchParams.set('awpposts_lng', roundHalfAwayFixed(geo.lng, 3));
+      url.searchParams.set('awpposts_radius', roundHalfAwayFixed(geo.radius, 1));
+      url.searchParams.set('awpposts_unit', geo.unit === 'miles' ? 'miles' : 'km');
+      if (geo.targetGrid) {
+        url.searchParams.set('awpposts_target_grid', geo.targetGrid);
+      }
+    }
+
+    return url.toString();
+  }
+
+  function applySwappedGridHtml(targetGrids, htmlText, geo) {
+    var doc = new DOMParser().parseFromString(htmlText, 'text/html');
+    var fetchedGrids = Array.prototype.slice.call(doc.querySelectorAll('[data-awpposts-radius-grid="1"]'));
+
+    targetGrids.forEach(function(grid, index) {
+      var dataId = grid.getAttribute('data-id');
+      var elemId = grid.getAttribute('id');
+      var match = null;
+
+      if (dataId) {
+        match = doc.querySelector('[data-awpposts-radius-grid="1"][data-id="' + dataId + '"]');
+      }
+      if (!match && elemId) {
+        match = doc.getElementById(elemId);
+      }
+      if (!match && fetchedGrids[index]) {
+        match = fetchedGrids[index];
+      }
+
+      if (match) {
+        var targetInner = grid.querySelector('.elementor-widget-container');
+        var sourceInner = match.querySelector('.elementor-widget-container');
+        if (targetInner && sourceInner) {
+          targetInner.innerHTML = sourceInner.innerHTML;
+        } else {
+          grid.innerHTML = match.innerHTML;
+        }
+
+        var myGridId = grid.getAttribute('data-awpposts-grid-id') || '';
+        var expectedSig = (geo && (!geo.targetGrid || (myGridId !== '' && geo.targetGrid === myGridId)))
+          ? computeClientGeoSig(geo)
+          : '';
+        grid.setAttribute('data-awpposts-geo-sig', match.getAttribute('data-awpposts-geo-sig') || expectedSig);
+      }
+
+      grid.classList.remove('awpposts-grid-loading');
+      updateLiveDistances(grid);
+      resolveEventBadgeFallbacks(grid);
+
+      if (typeof jQuery !== 'undefined') {
+        var $grid = jQuery(grid);
+        if (window.elementorFrontend && window.elementorFrontend.elementsHandler && typeof window.elementorFrontend.elementsHandler.runReadyTrigger === 'function') {
+          window.elementorFrontend.elementsHandler.runReadyTrigger($grid);
+        }
+        jQuery(document).trigger('jet-engine/listing-grid/after-load-more', [$grid]);
+        jQuery(document).trigger('awpposts/radius-grid-updated', [grid]);
+      }
+    });
+
+    updateTimers();
+    hydrateExpirations();
+    startTimerLoopIfNeeded();
+  }
+
+  function refreshRadiusGrids(targetGridId) {
+    var geo = getUserGeoState();
+    hydrateLocationControls();
+    updateLiveDistances();
+
+    var allGrids = Array.prototype.slice.call(document.querySelectorAll('[data-awpposts-radius-grid="1"]'));
+    if (!allGrids.length) {
+      var nextUrl = buildGeoUrl(geo);
+      if (nextUrl !== window.location.href) {
+        window.location.assign(nextUrl);
+      } else {
+        window.location.reload();
+      }
+      return;
+    }
+
+    var targetGrids = allGrids;
+    var cleanTargetId = targetGridId ? String(targetGridId).replace(/[^A-Za-z0-9_-]/g, '') : '';
+    if (cleanTargetId !== '') {
+      var scoped = allGrids.filter(function(g) {
+        return g.getAttribute('id') === cleanTargetId || g.getAttribute('data-awpposts-grid-id') === cleanTargetId;
+      });
+      if (scoped.length > 0) {
+        targetGrids = scoped;
+      } else {
+        return;
+      }
+    }
+
+    var requestSeq = ++geoFetchSeq;
+    if (activeGeoAbortController && typeof activeGeoAbortController.abort === 'function') {
+      activeGeoAbortController.abort();
+      activeGeoAbortController = null;
+    }
+
+    targetGrids.forEach(function(g) {
+      g.classList.add('awpposts-grid-loading');
+    });
+
+    var fetchUrl = buildGeoUrl(geo);
+
+    if (typeof window.fetch === 'function' && typeof window.DOMParser === 'function') {
+      var fetchOptions = {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      };
+      if (typeof window.AbortController === 'function') {
+        activeGeoAbortController = new window.AbortController();
+        fetchOptions.signal = activeGeoAbortController.signal;
+      }
+
+      window.fetch(fetchUrl, fetchOptions)
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        })
+        .then(function(htmlText) {
+          if (requestSeq !== geoFetchSeq) return;
+          applySwappedGridHtml(targetGrids, htmlText, geo);
+        })
+        .catch(function(err) {
+          if (err && err.name === 'AbortError') return;
+          if (requestSeq !== geoFetchSeq) return;
+          targetGrids.forEach(function(g) {
+            g.classList.remove('awpposts-grid-loading');
+          });
+        });
+    } else if (typeof jQuery !== 'undefined' && typeof window.DOMParser === 'function') {
+      jQuery.ajax({
+        url: fetchUrl,
+        method: 'GET',
+        cache: false
+      }).done(function(htmlText) {
+        if (requestSeq !== geoFetchSeq) return;
+        applySwappedGridHtml(targetGrids, htmlText, geo);
+      }).fail(function() {
+        if (requestSeq !== geoFetchSeq) return;
+        targetGrids.forEach(function(g) {
+          g.classList.remove('awpposts-grid-loading');
+        });
+      });
+    }
+  }
+
+  function syncCachedGridsOnLoad() {
+    hydrateLocationControls();
+    updateLiveDistances();
+
+    var geo = getUserGeoState();
+    var allGrids = Array.prototype.slice.call(document.querySelectorAll('[data-awpposts-radius-grid="1"]'));
+    if (!allGrids.length) return;
+
+    var needsSync = false;
+    allGrids.forEach(function(grid) {
+      var currentSig = grid.getAttribute('data-awpposts-geo-sig') || '';
+      var myGridId = grid.getAttribute('data-awpposts-grid-id') || '';
+      var expectedSig = (geo && (!geo.targetGrid || (myGridId !== '' && geo.targetGrid === myGridId)))
+        ? computeClientGeoSig(geo)
+        : '';
+      if (currentSig !== expectedSig) {
+        needsSync = true;
+      }
+    });
+
+    if (needsSync) {
+      refreshRadiusGrids(geo ? geo.targetGrid : '');
+    }
+  }
+
+  window.awpPssGeo = {
+    getCookie: getAwpCookie,
+    setCookie: setAwpCookie,
+    clearCookie: clearAwpCookie,
+    getUserState: getUserGeoState,
+    updateLiveDistances: updateLiveDistances,
+    hydrateControls: hydrateLocationControls,
+    refreshRadiusGrids: refreshRadiusGrids
+  };
 
   function startTimerLoopIfNeeded() {
     if (timerIntervalId !== null) return;
@@ -303,6 +769,7 @@
     updateTimers();
     evaluateHiddenExpirations();
     startTimerLoopIfNeeded();
+    syncCachedGridsOnLoad();
   }
 
   if (document.readyState === 'loading') {
@@ -314,7 +781,10 @@
   window.addEventListener('elementor/frontend/init', function() {
     if (window.elementorFrontend) {
       window.elementorFrontend.hooks.addAction('frontend/element_ready/widget', function($scope) {
-        resolveEventBadgeFallbacks($scope[0]);
+        var ctx = $scope && $scope[0] ? $scope[0] : document;
+        resolveEventBadgeFallbacks(ctx);
+        hydrateLocationControls(ctx);
+        updateLiveDistances(ctx);
         updateTimers();
         hydrateExpirations();
         startTimerLoopIfNeeded();
@@ -327,6 +797,7 @@
     jQuery(document).on('jet-engine/listing-grid/after-load-more jet-filter-content-rendered', function(event, $scope) {
       var context = $scope ? $scope[0] : document;
       resolveEventBadgeFallbacks(context);
+      updateLiveDistances(context);
       updateTimers();
       hydrateExpirations();
       startTimerLoopIfNeeded();
@@ -347,6 +818,7 @@
       clearTimeout(hydrateDebounceId);
       hydrateDebounceId = setTimeout(function() {
         resolveEventBadgeFallbacks();
+        updateLiveDistances();
         updateTimers();
         hydrateExpirations();
         startTimerLoopIfNeeded();
@@ -357,7 +829,7 @@
   // Geolocation auto-locate logic
   if (typeof awpposts_geo_config !== 'undefined') {
     (function(config) {
-      if (document.cookie.indexOf("awpposts_user_lat=") !== -1) return; // Already located
+      if (getAwpCookie('awpposts_user_lat') !== '') return; // Already located
       if (sessionStorage.getItem("awpposts_auto_locate_asked") === "yes") return; // Asked this session
 
       if (!navigator.geolocation) return;
@@ -381,13 +853,13 @@
             setAwpCookie("awpposts_user_lat", lat, expires);
             setAwpCookie("awpposts_user_lng", lng, expires);
             setAwpCookie("awpposts_user_unit", "km", expires);
-            if (document.cookie.indexOf("awpposts_user_radius=") === -1) {
+            if (getAwpCookie("awpposts_user_radius") === "") {
               setAwpCookie("awpposts_user_radius", defaultRadius, expires);
             }
-            
+
             setTimeout(function() {
-              window.location.reload();
-            }, 100);
+              refreshRadiusGrids('');
+            }, 50);
           }
           
           function fetchOSM() {
@@ -524,7 +996,11 @@
     var d = new Date();
     d.setTime(d.getTime() + (24*60*60*1000));
     setCookieSafe("awpposts_user_radius", val, "expires=" + d.toUTCString());
-    window.location.reload();
+    if (window.awpPssGeo) {
+      window.awpPssGeo.refreshRadiusGrids('');
+    } else {
+      window.location.reload();
+    }
   });
 
   // Global toggle location button handler
@@ -532,16 +1008,27 @@
     var $btn = $(button);
     if ($btn.hasClass("is-loading")) return;
 
-    var hasLocation = (document.cookie.indexOf("awpposts_user_lat=") !== -1);
+    var hasLocation = window.awpPssGeo
+      ? (window.awpPssGeo.getCookie("awpposts_user_lat") !== '')
+      : (document.cookie.indexOf("awpposts_user_lat=") !== -1);
     
     if ( hasLocation ) {
-      // Clear cookies and reload
+      // Clear cookies and refresh without breaking host page caches
       clearCookieSafe("awpposts_user_lat");
       clearCookieSafe("awpposts_user_lng");
       clearCookieSafe("awpposts_user_radius");
       clearCookieSafe("awpposts_user_unit");
       clearCookieSafe("awpposts_user_address");
-      window.location.reload();
+      clearCookieSafe("awpposts_target_grid");
+      $btn.removeClass("has-location").removeClass("is-loading");
+      if ($btn.data("default-label")) {
+        $btn.find(".awpposts-loc-btn-text").text($btn.data("default-label"));
+      }
+      if (window.awpPssGeo) {
+        window.awpPssGeo.refreshRadiusGrids('');
+      } else {
+        window.location.reload();
+      }
     } else {
       if (!navigator.geolocation) {
         alert("Geolocation is not supported by your browser");
@@ -559,8 +1046,17 @@
         setCookieSafe("awpposts_user_lng", position.coords.longitude, expires);
         setCookieSafe("awpposts_user_radius", "5", expires); // Default 5km initially
         setCookieSafe("awpposts_user_unit", "km", expires);
-        
-        window.location.reload();
+        clearCookieSafe("awpposts_target_grid");
+
+        $btn.removeClass("is-loading").addClass("has-location");
+        if ($btn.data("active-label")) {
+          $btn.find(".awpposts-loc-btn-text").text($btn.data("active-label"));
+        }
+        if (window.awpPssGeo) {
+          window.awpPssGeo.refreshRadiusGrids('');
+        } else {
+          window.location.reload();
+        }
       }, function() {
         alert("Unable to retrieve your location. Please check browser permissions.");
         $btn.removeClass("is-loading");
@@ -569,39 +1065,44 @@
     }
   };
 
-  // Helper function to reload JetEngine listing grids or standard page
+  // Helper function to reload JetEngine listing grids or Elementor Pro loop grids cleanly across full-page caches
   function triggerRefreshForElement($el) {
     var ajaxRefresh = $el.data('ajax-refresh') === 'yes';
-    var targetGridId = $el.data('target-grid');
-    if (ajaxRefresh) {
-      if (typeof window.JetEngine !== 'undefined' && window.JetEngine.widgetListingGrid) {
-        if (targetGridId) {
-          var $target_grid = $('#' + targetGridId).closest('.elementor-widget-jet-listing-grid');
-          if (!$target_grid.length) {
-            $target_grid = $('.elementor-widget-jet-listing-grid').filter(function() { return $(this).attr('id') === targetGridId; });
-          }
-          if ($target_grid.length) {
-            window.JetEngine.widgetListingGrid($target_grid);
-          } else {
-            $('.elementor-widget-jet-listing-grid').each(function() {
-              window.JetEngine.widgetListingGrid($(this));
-            });
-          }
-        } else {
-          $('.elementor-widget-jet-listing-grid').each(function() {
-            window.JetEngine.widgetListingGrid($(this));
-          });
+    var targetGridId = $el.data('target-grid') || '';
+    if (ajaxRefresh && typeof window.JetEngine !== 'undefined' && window.JetEngine.widgetListingGrid) {
+      var $target_grid = $();
+      if (targetGridId) {
+        $target_grid = $('#' + targetGridId).closest('.elementor-widget-jet-listing-grid');
+        if (!$target_grid.length) {
+          $target_grid = $('.elementor-widget-jet-listing-grid').filter(function() { return $(this).attr('id') === targetGridId; });
         }
+      } else {
+        $target_grid = $('.elementor-widget-jet-listing-grid');
       }
-      $(document).trigger('jet-engine/listing-grid/reload');
-      $(document).trigger('jet-filter-content-rendered');
-      if (typeof window.JetSmartFilters !== 'undefined') {
-        if (window.JetSmartFilters.filterGroup) {
-          window.JetSmartFilters.filterGroup.update();
-        } else if(window.JetSmartFilters.update) {
-          window.JetSmartFilters.update();
+
+      if ($target_grid.length) {
+        $target_grid.each(function() {
+          window.JetEngine.widgetListingGrid($(this));
+        });
+        $(document).trigger('jet-engine/listing-grid/reload');
+        $(document).trigger('jet-filter-content-rendered');
+        if (typeof window.JetSmartFilters !== 'undefined') {
+          if (window.JetSmartFilters.filterGroup) {
+            window.JetSmartFilters.filterGroup.update();
+          } else if (window.JetSmartFilters.update) {
+            window.JetSmartFilters.update();
+          }
         }
+        if (window.awpPssGeo) {
+          window.awpPssGeo.hydrateControls();
+          window.awpPssGeo.updateLiveDistances();
+        }
+        return;
       }
+    }
+
+    if (window.awpPssGeo && typeof window.awpPssGeo.refreshRadiusGrids === 'function') {
+      window.awpPssGeo.refreshRadiusGrids(targetGridId);
     } else {
       window.location.reload();
     }
@@ -718,8 +1219,9 @@
     } else {
       setCookieSafe("awpposts_target_grid", "", expires);
     }
-    if (document.cookie.indexOf("awpposts_user_radius=") === -1) {
-      setCookieSafe("awpposts_user_radius", "5", expires);
+    if (window.awpPssGeo ? window.awpPssGeo.getCookie("awpposts_user_radius") === "" : document.cookie.indexOf("awpposts_user_radius=") === -1) {
+      var defRad = $container.closest(".awpposts-widget-outer-container").data("default-radius") || "5";
+      setCookieSafe("awpposts_user_radius", defRad, expires);
     }
 
     $input.val(text);
@@ -867,7 +1369,9 @@
     var targetGridId = $btn.data('target-grid');
     var scaleUnit = $btn.data('scale-unit') || 'km';
 
-    var hasLocation = (document.cookie.indexOf("awpposts_user_lat=") !== -1);
+    var hasLocation = window.awpPssGeo
+      ? (window.awpPssGeo.getCookie("awpposts_user_lat") !== '')
+      : (document.cookie.indexOf("awpposts_user_lat=") !== -1);
 
     if ( hasLocation ) {
       clearCookieSafe("awpposts_user_lat");
@@ -876,10 +1380,14 @@
       clearCookieSafe("awpposts_user_address");
       clearCookieSafe("awpposts_user_unit");
       clearCookieSafe("awpposts_target_grid");
-      
+
       $btn.removeClass("has-location").removeClass("is-loading");
-      $btn.find(".awpposts-loc-btn-text").text($btn.data("default-label"));
-      
+      if ($btn.data("default-label")) {
+        $btn.find(".awpposts-loc-btn-text").text($btn.data("default-label"));
+      }
+      $('#awpposts-addr-input-' + uid).val("");
+      $('#awpposts-clear-btn-' + uid).hide();
+
       triggerRefreshForElement($btn);
     } else {
       if (!navigator.geolocation) {
@@ -909,8 +1417,9 @@
           } else {
             setCookieSafe("awpposts_target_grid", "", expires);
           }
-          if (document.cookie.indexOf("awpposts_user_radius=") === -1) {
-            setCookieSafe("awpposts_user_radius", "5", expires);
+          if (window.awpPssGeo ? window.awpPssGeo.getCookie("awpposts_user_radius") === "" : document.cookie.indexOf("awpposts_user_radius=") === -1) {
+            var defRad = $btn.closest(".awpposts-widget-outer-container").data("default-radius") || "5";
+            setCookieSafe("awpposts_user_radius", defRad, expires);
           }
           
           $btn.removeClass("is-loading").addClass("has-location");

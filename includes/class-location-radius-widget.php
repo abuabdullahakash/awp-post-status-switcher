@@ -1172,9 +1172,9 @@ class Awpposts_Location_Radius_Widget extends \Elementor\Widget_Base {
 		$global_default_radius = isset( $extra_settings['radius_search']['default_radius'] ) ? floatval( $extra_settings['radius_search']['default_radius'] ) : 5;
 		$clamped_default       = max( $min_radius, min( $max_radius, $global_default_radius ) );
 
-		$has_location          = isset( $_COOKIE['awpposts_user_lat'] ) && isset( $_COOKIE['awpposts_user_lng'] );
-		$current_radius        = isset( $_COOKIE['awpposts_user_radius'] ) ? floatval( wp_unslash( $_COOKIE['awpposts_user_radius'] ) ) : $clamped_default;
-		$current_address       = isset( $_COOKIE['awpposts_user_address'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['awpposts_user_address'] ) ) : '';
+		$has_location    = false;
+		$current_radius  = $clamped_default;
+		$current_address = '';
 		$ajax_refresh_attr     = ! empty( $settings['ajax_listing_refresh'] ) ? $settings['ajax_listing_refresh'] : '';
 		$target_grid_attr      = ! empty( $settings['target_listing_grid_id'] ) ? $settings['target_listing_grid_id'] : '';
 
@@ -1185,17 +1185,17 @@ class Awpposts_Location_Radius_Widget extends \Elementor\Widget_Base {
 		$err_location_denied   = ! empty( $settings['err_location_denied'] ) ? $settings['err_location_denied'] : __( 'Location permission denied. Please allow location access in your browser settings.', 'awp-post-status-switcher' );
 		$err_location_unavail  = ! empty( $settings['err_location_unavail'] ) ? $settings['err_location_unavail'] : __( 'Unable to retrieve your location. Please check browser permissions.', 'awp-post-status-switcher' );
 
-		$btn_class = $has_location ? 'awpposts-location-widget-btn has-location' : 'awpposts-location-widget-btn';
+		$btn_class = 'awpposts-location-widget-btn';
 		if ( ! empty( $settings['btn_hover_animation'] ) ) {
 			$btn_class .= ' elementor-animation-' . $settings['btn_hover_animation'];
 		}
 		
-		$btn_label = $has_location ? $btn_label_active : $btn_label_normal;
+		$btn_label = $btn_label_normal;
 		
 		$unique_id = 'awpposts_widget_' . $this->get_id();
 		?>
 
-		<div class="awpposts-widget-outer-container awpposts-layout-<?php echo esc_attr( $layout_style ); ?> font-sans text-center">
+		<div class="awpposts-widget-outer-container awpposts-layout-<?php echo esc_attr( $layout_style ); ?> font-sans text-center" data-default-radius="<?php echo esc_attr( $clamped_default ); ?>">
 			
 			<?php if ( 'inline' === $layout_style && 'disabled' !== $autocomplete_provider ) : ?>
 			<div class="awpposts-autocomplete-container awpposts-inline-container">
