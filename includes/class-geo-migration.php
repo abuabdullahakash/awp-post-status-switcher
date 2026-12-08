@@ -65,7 +65,9 @@ class Awpposts_Geo_Migration {
 		
 		// Determine which post types are enabled for Radius Search
 		$enabled_pts = awpposts_get_option('awpposts_assigned_features', array());
-		$radius_pts = isset($enabled_pts['radius_search']) ? $enabled_pts['radius_search'] : array('post');
+		$radius_pts  = ( is_array( $enabled_pts ) && ! empty( $enabled_pts['radius_search'] ) && is_array( $enabled_pts['radius_search'] ) )
+			? $enabled_pts['radius_search']
+			: array( 'post' );
 
 		$lat_key = ! empty( $extra_settings['radius_search']['lat_meta_key'] ) ? sanitize_text_field( $extra_settings['radius_search']['lat_meta_key'] ) : 'latitude';
 		
@@ -97,13 +99,15 @@ class Awpposts_Geo_Migration {
 			wp_send_json_error( 'Permission denied.' );
 		}
 
-		$offset = isset( $_POST['offset'] ) ? intval( wp_unslash( $_POST['offset'] ) ) : 0;
+		$offset = isset( $_POST['offset'] ) ? absint( wp_unslash( $_POST['offset'] ) ) : 0;
 		$batch_size = 500; // Batch processing limit
 
 		$extra_settings = awpposts_get_option( 'awpposts_feature_extra_settings', array() );
 
 		$enabled_pts = awpposts_get_option('awpposts_assigned_features', array());
-		$radius_pts = isset($enabled_pts['radius_search']) ? $enabled_pts['radius_search'] : array('post');
+		$radius_pts  = ( is_array( $enabled_pts ) && ! empty( $enabled_pts['radius_search'] ) && is_array( $enabled_pts['radius_search'] ) )
+			? $enabled_pts['radius_search']
+			: array( 'post' );
 
 		$lat_key = ! empty( $extra_settings['radius_search']['lat_meta_key'] ) ? sanitize_text_field( $extra_settings['radius_search']['lat_meta_key'] ) : 'latitude';
 		$lng_key = ! empty( $extra_settings['radius_search']['lng_meta_key'] ) ? sanitize_text_field( $extra_settings['radius_search']['lng_meta_key'] ) : 'longitude';
@@ -113,6 +117,8 @@ class Awpposts_Geo_Migration {
 			'post_status'    => 'publish',
 			'posts_per_page' => $batch_size,
 			'offset'         => $offset,
+			'orderby'        => 'ID',
+			'order'          => 'ASC',
 			'fields'         => 'ids',
 			'meta_query'     => array(
 				array(

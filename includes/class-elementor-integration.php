@@ -461,11 +461,11 @@ class Awpposts_Elementor_Integration {
 	}
 
 	public function modify_listing_query( $query_args, $widget, $settings ) {
+		$query_args = $this->apply_distance_sorting( $query_args, $settings );
+
 		if ( ! $this->is_listing_allowed( $settings ) ) {
 			return $query_args;
 		}
-
-		$query_args = $this->apply_distance_sorting( $query_args, $settings );
 
 		if ( empty( $settings['awpposts_status_filter'] ) ) {
 			return $query_args;
@@ -480,11 +480,11 @@ class Awpposts_Elementor_Integration {
 	}
 
 	public function modify_custom_query( $query_args, $widget, $settings ) {
+		$query_args = $this->apply_distance_sorting( $query_args, $settings );
+
 		if ( ! $this->is_listing_allowed( $settings ) ) {
 			return $query_args;
 		}
-
-		$query_args = $this->apply_distance_sorting( $query_args, $settings );
 
 		if ( empty( $settings['awpposts_status_filter'] ) ) {
 			return $query_args;

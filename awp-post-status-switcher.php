@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AWP Post Status Switcher
  * Description: Control advanced status/badges, and build custom workflows for dynamic listings.
- * Version: 1.0.8
+ * Version: 1.0.9
  * Author: Abu Abdullah Akash
  * Author URI: https://www.linkedin.com/in/akash-wpexpert
  * Text Domain: awp-post-status-switcher
@@ -37,7 +37,7 @@ function awpposts_get_post_meta( $post_id, $key, $single = false ) {
 	return get_post_meta( $post_id, $key, $single );
 }
 
-define( 'Awpposts_VERSION', '1.0.8' );
+define( 'Awpposts_VERSION', '1.0.9' );
 define( 'Awpposts_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'Awpposts_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 

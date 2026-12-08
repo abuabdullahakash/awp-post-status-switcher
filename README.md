@@ -2,7 +2,7 @@
 
 Enterprise-grade WordPress status workflow engine for dynamic status badges, Elementor Dynamic Tags, JetEngine & Elementor Pro multi-filters, time-decay trending sorting, automated expirations, and Haversine geo-radius search.
 
-[![Download Latest Plugin ZIP](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Plugin_ZIP-v1.0.8_(1--Click_Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awp-post-status-switcher/releases/latest/download/awp-post-status-switcher.zip)
+[![Download Latest Plugin ZIP](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Plugin_ZIP-v1.0.9_(1--Click_Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awp-post-status-switcher/releases/latest/download/awp-post-status-switcher.zip)
 
 [![CI](https://github.com/abuabdullahakash/awp-post-status-switcher/actions/workflows/ci.yml/badge.svg)](https://github.com/abuabdullahakash/awp-post-status-switcher/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/abuabdullahakash/awp-post-status-switcher?color=10b981)](https://github.com/abuabdullahakash/awp-post-status-switcher/releases/latest)

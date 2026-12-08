@@ -305,6 +305,16 @@
     return url.toString();
   }
 
+  function findDirectWidgetContainer(el) {
+    if (!el || !el.children) return null;
+    for (var i = 0; i < el.children.length; i++) {
+      if (el.children[i].classList && el.children[i].classList.contains('elementor-widget-container')) {
+        return el.children[i];
+      }
+    }
+    return null;
+  }
+
   function applySwappedGridHtml(targetGrids, htmlText, geo) {
     var doc = new DOMParser().parseFromString(htmlText, 'text/html');
     var fetchedGrids = Array.prototype.slice.call(doc.querySelectorAll('[data-awpposts-radius-grid="1"]'));
@@ -315,7 +325,10 @@
       var match = null;
 
       if (dataId) {
-        match = doc.querySelector('[data-awpposts-radius-grid="1"][data-id="' + dataId + '"]');
+        var safeDataId = String(dataId).replace(/[^A-Za-z0-9_-]/g, '');
+        if (safeDataId) {
+          match = doc.querySelector('[data-awpposts-radius-grid="1"][data-id="' + safeDataId + '"]');
+        }
       }
       if (!match && elemId) {
         match = doc.getElementById(elemId);
@@ -325,8 +338,8 @@
       }
 
       if (match) {
-        var targetInner = grid.querySelector('.elementor-widget-container');
-        var sourceInner = match.querySelector('.elementor-widget-container');
+        var targetInner = findDirectWidgetContainer(grid);
+        var sourceInner = findDirectWidgetContainer(match);
         if (targetInner && sourceInner) {
           targetInner.innerHTML = sourceInner.innerHTML;
         } else {
@@ -348,6 +361,9 @@
         var $grid = jQuery(grid);
         if (window.elementorFrontend && window.elementorFrontend.elementsHandler && typeof window.elementorFrontend.elementsHandler.runReadyTrigger === 'function') {
           window.elementorFrontend.elementsHandler.runReadyTrigger($grid);
+        }
+        if (typeof window.JetEngine !== 'undefined' && typeof window.JetEngine.widgetListingGrid === 'function' && grid.classList.contains('elementor-widget-jet-listing-grid')) {
+          window.JetEngine.widgetListingGrid($grid);
         }
         jQuery(document).trigger('jet-engine/listing-grid/after-load-more', [$grid]);
         jQuery(document).trigger('awpposts/radius-grid-updated', [grid]);
@@ -1069,42 +1085,19 @@
   function triggerRefreshForElement($el) {
     var ajaxRefresh = $el.data('ajax-refresh') === 'yes';
     var targetGridId = $el.data('target-grid') || '';
-    if (ajaxRefresh && typeof window.JetEngine !== 'undefined' && window.JetEngine.widgetListingGrid) {
-      var $target_grid = $();
-      if (targetGridId) {
-        $target_grid = $('#' + targetGridId).closest('.elementor-widget-jet-listing-grid');
-        if (!$target_grid.length) {
-          $target_grid = $('.elementor-widget-jet-listing-grid').filter(function() { return $(this).attr('id') === targetGridId; });
-        }
-      } else {
-        $target_grid = $('.elementor-widget-jet-listing-grid');
-      }
-
-      if ($target_grid.length) {
-        $target_grid.each(function() {
-          window.JetEngine.widgetListingGrid($(this));
-        });
-        $(document).trigger('jet-engine/listing-grid/reload');
-        $(document).trigger('jet-filter-content-rendered');
-        if (typeof window.JetSmartFilters !== 'undefined') {
-          if (window.JetSmartFilters.filterGroup) {
-            window.JetSmartFilters.filterGroup.update();
-          } else if (window.JetSmartFilters.update) {
-            window.JetSmartFilters.update();
-          }
-        }
-        if (window.awpPssGeo) {
-          window.awpPssGeo.hydrateControls();
-          window.awpPssGeo.updateLiveDistances();
-        }
-        return;
-      }
-    }
 
     if (window.awpPssGeo && typeof window.awpPssGeo.refreshRadiusGrids === 'function') {
       window.awpPssGeo.refreshRadiusGrids(targetGridId);
     } else {
       window.location.reload();
+    }
+
+    if (ajaxRefresh && typeof window.JetSmartFilters !== 'undefined') {
+      if (window.JetSmartFilters.filterGroup) {
+        window.JetSmartFilters.filterGroup.update();
+      } else if (window.JetSmartFilters.update) {
+        window.JetSmartFilters.update();
+      }
     }
   }
 

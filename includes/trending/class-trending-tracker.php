@@ -144,14 +144,17 @@ class Awpposts_Trending_Tracker {
 			return new WP_Error( 'rest_bot_ignored', __( 'Bots are not tracked.', 'awp-post-status-switcher' ), array( 'status' => 200 ) );
 		}
 
-		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
-		$site_url_host = wp_parse_url( site_url(), PHP_URL_HOST );
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+		$allowed_hosts = array_filter( array_unique( array(
+			wp_parse_url( home_url(), PHP_URL_HOST ),
+			wp_parse_url( site_url(), PHP_URL_HOST ),
+		) ) );
 		
 		// Soft Referer Validation: Missing referer is allowed for privacy browsers.
 		// Foreign referer is explicitly rejected as strong evidence of abuse/CSRF testing.
 		if ( ! empty( $referer ) ) {
 			$referer_host = wp_parse_url( $referer, PHP_URL_HOST );
-			if ( $referer_host && $referer_host !== $site_url_host ) {
+			if ( $referer_host && ! in_array( $referer_host, $allowed_hosts, true ) ) {
 				return new WP_Error( 'rest_invalid_referer', __( 'Invalid referer.', 'awp-post-status-switcher' ), array( 'status' => 200 ) );
 			}
 		}

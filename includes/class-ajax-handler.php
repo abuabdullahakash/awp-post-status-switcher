@@ -36,8 +36,11 @@ class Awpposts_Ajax_Handler {
 		
 		$referer      = esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) );
 		$referer_host = wp_parse_url( $referer, PHP_URL_HOST );
-		$site_host    = wp_parse_url( site_url(), PHP_URL_HOST );
-		if ( empty( $referer_host ) || $referer_host !== $site_host ) {
+		$allowed_hosts = array_filter( array_unique( array(
+			wp_parse_url( home_url(), PHP_URL_HOST ),
+			wp_parse_url( site_url(), PHP_URL_HOST ),
+		) ) );
+		if ( empty( $referer_host ) || ! in_array( $referer_host, $allowed_hosts, true ) ) {
 			wp_send_json_error( __( 'External requests are not allowed.', 'awp-post-status-switcher' ) );
 		}
 
@@ -63,9 +66,21 @@ class Awpposts_Ajax_Handler {
 			wp_send_json_error( __( 'Transition not authorized.', 'awp-post-status-switcher' ) );
 		}
 
+		$saved_ts = 0;
+		if ( is_numeric( $saved_time ) ) {
+			$saved_ts = (int) $saved_time;
+		} else {
+			try {
+				$saved_dt = new DateTimeImmutable( (string) $saved_time, wp_timezone() );
+				$saved_ts = $saved_dt->getTimestamp();
+			} catch ( Exception $e ) {
+				wp_send_json_error( __( 'Invalid transition schedule.', 'awp-post-status-switcher' ) );
+			}
+		}
+
 		$current_time = current_datetime()->getTimestamp();
-		// Allow a small window (e.g. 5 minutes before) just in case, but strictly require it's past or very close to expiration
-		if ( $current_time < ( (int) $saved_time - 30 ) ) {
+		// Allow a small 30s clock-skew window, strictly requiring expiration or near-expiration
+		if ( $saved_ts <= 0 || $current_time < ( $saved_ts - 30 ) ) {
 			wp_send_json_error( __( 'Timer not expired yet.', 'awp-post-status-switcher' ) );
 		}
 

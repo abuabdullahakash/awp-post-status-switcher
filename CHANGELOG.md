@@ -2,6 +2,17 @@
 
 All notable changes to **AWP Post Status Switcher** are documented in this file.
 
+## [1.0.9] - 2026-12-08
+### Fixed
+- Fixed Elementor 3.26+ Optimized Markup detection (`findDirectWidgetContainer`) and selector escaping during background radius grid swaps, plus re-initialization for `elementor-widget-jet-listing-grid`.
+- Fixed JetEngine Listing Grid radius distance sorting so listings enabled under `radius_search` work even when not explicitly listed in `awpposts_selected_listings`.
+- Fixed legacy non-numeric AST expiration string comparison in `handle_frontend_instant_transition()` and aligned `Awpposts_Frontend_Injector` datetime parsing with `wp_timezone()`.
+- Allowed split `home_url()` / `site_url()` hosts during AJAX transition and Trending REST referer validation.
+
+### Security
+- Enforced `absint()` non-negative offset bounds and deterministic `ID ASC` ordering in Geo Migration batch queries.
+- Enforced strict array comparison (`true`) and `sanitize_key()` validation when saving drafted JetEngine CPT slugs.
+
 ## [1.0.8] - 2026-12-08
 ### Added
 - **Universal Hosting & Full-Page Cache Compatibility (`Awpposts_Cache_Compat`):** Plug-and-play Radius Search and Live Distance support across Hostinger (LiteSpeed Cache), GoDaddy (Varnish), SiteGround, WP Rocket, Bluehost, and Cloudflare without manual cookie-exclusion configuration.

@@ -4,7 +4,7 @@ Tags: post status, elementor, jetengine, custom status, dynamic tags
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.8
+Stable tag: 1.0.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,12 @@ Provider policies and terms:
 Site owners should disclose any enabled location provider in their own privacy policy.
 
 == Changelog ==
+
+= 1.0.9 =
+* Fixed frontend Elementor 3.26+ Optimized Markup grid swapping and JetEngine Listing Grid AJAX/radius re-initialization.
+* Fixed JetEngine Listing Grid radius sorting when listings are assigned to Radius Search independently of Multi-Filter status listings.
+* Hardened legacy Auto State Transition expiration string parsing, unified wp_timezone() interpretation in Frontend Injector, and added split home_url()/site_url() host support on referer checks.
+* Hardened geo migration offset validation/deterministic ID ordering and strict JetEngine CPT drafting key sanitization.
 
 = 1.0.8 =
 * Added zero-config 3-layer full-page cache and universal hosting compatibility (Hostinger LiteSpeed, GoDaddy Varnish, SiteGround, WP Rocket, Bluehost, Cloudflare) for Geo-Location / Radius Search and Live Distance.

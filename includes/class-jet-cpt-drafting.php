@@ -177,7 +177,7 @@ class Awpposts_Jet_CPT_Drafting {
 					<?php foreach ( $jet_cpts as $cpt ) : 
 						$labels = maybe_unserialize( $cpt['labels'] );
 						$name = ( is_array( $labels ) && ! empty( $labels['name'] ) ) ? $labels['name'] : $cpt['slug'];
-						$is_checked = in_array( $cpt['slug'], $drafted_slugs );
+						$is_checked = in_array( $cpt['slug'], $drafted_slugs, true );
 					?>
 						<label class="awpposts-pill-label" style="display:flex; align-items:center; gap:8px; padding:10px; border:1px solid <?php echo esc_attr( $is_checked ? '#ef4444' : '#e2e8f0' ); ?>; border-radius:6px; cursor:pointer; background: <?php echo esc_attr( $is_checked ? '#fef2f2' : '#f8fafc' ); ?>; transition: all 0.2s;">
 							<input type="checkbox" name="awpposts_jet_draft_selection[<?php echo esc_attr( $cpt['slug'] ); ?>]" value="<?php echo absint( $cpt['id'] ); ?>" class="awpposts-je-draft-cb" data-name="<?php echo esc_attr($name); ?>" <?php checked( $is_checked, true ); ?>>
@@ -211,7 +211,11 @@ class Awpposts_Jet_CPT_Drafting {
 				$drafted_cpts = array();
 				
 				foreach ( $selections as $slug => $id ) {
-					$drafted_cpts[ sanitize_text_field( $slug ) ] = array(
+					$clean_slug = sanitize_key( $slug );
+					if ( '' === $clean_slug ) {
+						continue;
+					}
+					$drafted_cpts[ $clean_slug ] = array(
 						'id' => absint( $id ),
 						'time' => current_time( 'mysql' )
 					);

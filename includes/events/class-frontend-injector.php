@@ -131,7 +131,7 @@ class Awpposts_Frontend_Injector {
 					$timestamp = (int) $val;
 				} else {
 					try {
-						$dt = new DateTimeImmutable( $val, new DateTimeZone('UTC') );
+						$dt = new DateTimeImmutable( $val, wp_timezone() );
 						$timestamp = $dt->getTimestamp();
 					} catch ( Exception $e ) {
 						// Invalid date string
